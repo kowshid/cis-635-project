@@ -1,77 +1,121 @@
-# CIS 635 — NPS monthly visitation × NOAA GHCN-Daily weather
+# Quiet Parks
 
-Code for the CIS 635 KDD project. The pipeline links NPS monthly recreation
-visits to weather from the nearest qualifying GHCN-Daily station. The output is one
-park-month analysis table.
+A recommender for the best times to visit U.S. National Park Service sites: weeks with comfortable weather and
+fewer visitors than the park's peak season. CIS 635 (Data Mining) project, Fall 2026.
 
-The same package runs locally (PyCharm / terminal) and in Colab. The notebook
-in `notebooks/` is a thin driver for the Colab submission.
+- **Best weeks for a park:** choose a region, a park (any of the matched NPS units) and a year; get the quietest 7-day trips whose
+  weather met your limits in most past years.
+- **Best parks for my dates:** choose a region and a start date (the trip lasts 7 days); get the parks with the
+  fewest visitors relative to their peak season whose weather met your limits.
+- **Your comfortable weather:** daily high range (default 50-70 F), most rainy days and most snowy days in the
+  7 days, plus advanced settings.
 
-## Setup (macOS, uv)
+The app runs free on Hugging Face Spaces. GitHub Actions tests every push and deploys `main` to the Space.
 
-```bash
-brew install uv                      # once
-cd cis635-nps-weather
-uv sync                              # creates .venv (Python 3.12) and installs the package
-cp .env.example .env && vim .env     # paste your NPS_API_KEY
-uv run pytest                        # offline tests, ~2 s
+## How it fits together
+
+```
+Google Colab (notebooks, data in Google Drive)            GitHub                      Hugging Face
+01 data pipeline -> 02 EDA -> 03-05 models                 this repository             Space (Gradio app)
+06 daily weather  -> weather_daily.npz                     app.py, recommender.py      app.py + data/
+07 crowd model, backtest -> app_data.zip  --(you copy)-->  data/  --(Actions deploy)-->
 ```
 
-The NPS API key is free from https://www.nps.gov/subjects/developer/get-started.htm.
+| Path | What it is |
+|---|---|
+| `notebooks/06_daily_weather.ipynb` | Downloads daily GHCN records of the 271 matched stations, checks them, saves `weather_daily.npz` |
+| `notebooks/07_crowd_forecast_recommender.ipynb` | Outliers, crowd-model selection and test, monthly-to-daily smoothing, recommender backtest, export of `app_data.zip` |
+| `recommender.py` | Every recommendation rule; notebook 07 contains an identical copy (a test checks this) |
+| `app.py` | The Gradio web app |
+| `data/` | Files written by notebook 07 (you add them) |
+| `scripts/deploy_space.py` | Uploads the app to the Space in one commit (run by GitHub Actions) |
+| `.github/workflows/deploy.yml` | Runs the tests on every push and pull request; deploys `main` |
+| `tests/` | Unit tests of the rules, app smoke tests, deploy test, notebook-sync and ASCII checks |
 
-**PyCharm:** Settings → Project → Python Interpreter → Add Local Interpreter →
-*Select existing* → `.venv/bin/python`. For a run configuration, choose
-*Module* `npsweather.pipeline` with parameters `run all`.
+## Step 1: Build the data in Colab
 
-## Running
+Notebooks 01-05 must have run already (they write `data/processed/` and `data/interim/` in
+`MyDrive/cis-635-project/`).
+
+1. Open `notebooks/06_daily_weather.ipynb` in Colab (upload it to Drive, or File > Open notebook > GitHub once
+   this repository is on GitHub). Run all cells. The first run downloads a few hundred station files.
+2. Open `notebooks/07_crowd_forecast_recommender.ipynb` and run all cells. It writes
+   `MyDrive/cis-635-project/app_data.zip`.
+3. Download `app_data.zip` from Google Drive and unzip it into this repository's `data/` folder:
 
 ```bash
-uv run npsw inspect-visits           # downloads Main_Data.csv, shows the detected column layout
-uv run npsw run all                  # visits → coords → stations → match → join
-uv run npsw run match join           # rerun selected stages
+cd ~/path/to/quiet-parks
+unzip -o ~/Downloads/app_data.zip -d data/
 ```
 
-The first `match` run downloads one file per candidate station from NCEI. That is
-roughly 400–600 files and 15–30 minutes. Later runs reuse the cache.
+If you change `recommender.py`, paste the whole file into notebook 07's `%%writefile recommender.py` cell (below
+that first line) so the backtest evaluates the same code the app runs. `tests/test_repo.py` fails otherwise.
 
-To share cached data with Colab, set `NPSW_DATA_DIR` in `.env` to a folder inside
-Google Drive for desktop. The `.env.example` file shows an example path.
+## Step 2: One-time setup of GitHub and Hugging Face
 
-## Colab
+Both are free.
 
-1. Push this repo to GitHub. A public repo is simplest for grading.
-2. Open `notebooks/01_data_pipeline.ipynb` in Colab and set `REPO_URL`.
-3. Add `NPS_API_KEY` under Colab *Secrets* (the key icon) and enable notebook access.
-4. Run all cells. Data is stored in `MyDrive/cis635/data`.
+1. **Hugging Face:** create an account at https://huggingface.co/join. Then go to Settings > Access Tokens >
+   Create new token, choose type **Write**, and copy the token.
+2. **GitHub:** create an account at https://github.com/signup if you do not have one, then create a new
+   **public** repository, for example `quiet-parks` (no README, so the first push is clean).
+3. In the GitHub repository go to Settings > Secrets and variables > Actions:
+   - **Secrets** tab > New repository secret: name `HF_TOKEN`, value = the Hugging Face token.
+   - **Variables** tab > New repository variable: name `HF_SPACE`, value = `your-hf-username/quiet-parks`.
+4. Push this folder (with `data/` filled in):
 
-## Pipeline
+```bash
+cd ~/path/to/quiet-parks
+git init -b main
+git add .
+git commit -m "Quiet Parks recommender"
+git remote add origin https://github.com/your-github-username/quiet-parks.git
+git push -u origin main
+```
 
-| Stage | What it does | Main output |
-|---|---|---|
-| `visits` | Reads `Main_Data.csv`, builds a complete park-month panel per unit, labels every month (`positive`, `seasonal_zero`, `isolated_zero`, `missing`, `invalid`), and flags COVID and federal-shutdown months | `interim/visits_clean.parquet`, `interim/units.parquet` |
-| `coords` | Gets park coordinates from the NPS API and applies `manual/park_coords_override.csv` | `interim/park_coords.parquet` |
-| `stations` | Downloads the GHCN station list and inventory (US and territories) | `raw/ghcn/*.txt` |
-| `match` | Walks each park's nearest eligible stations and keeps the first one with at least 85% monthly coverage | `interim/park_station_match.parquet` |
-| `join` | Aggregates daily weather to months and joins it on (unit, year, month); writes a QA report | `processed/park_month.parquet`, `reports/data_quality.json` |
+5. Open the repository's **Actions** tab: the workflow runs the tests, then creates the Space (first run) and
+   uploads the app. The app is at `https://huggingface.co/spaces/your-hf-username/quiet-parks` a minute or two
+   after the deploy job finishes.
 
-Every threshold and date range is in `src/npsweather/config.py`. That includes
-the study period, the matching radii and coverage limits, the hot/freeze/wet-day
-definitions, and the COVID and shutdown periods.
+After that, every push to `main` redeploys. Pull requests only run the tests.
 
-## Things to check after the first real run
+## Run it on your Mac
 
-- `reports/park_coords_missing.csv` lists units the NPS API could not locate.
-  Add coordinates for the ones you want to keep to `manual/park_coords_override.csv`.
-- In `interim/park_station_match.csv`, sort by `distance_km` and `coverage`.
-  Large or linear units (trails, parkways, Alaska parks) are where a single
-  station represents the park poorly. Decide whether to exclude them.
-- If `npsw inspect-visits` reports a layout failure, adjust `FIELD_CANDIDATES`
-  in `nps_visits.py` to match the real column names.
+```bash
+conda create -n quiet-parks python=3.12 -y
+conda activate quiet-parks
+pip install -r requirements-dev.txt
+pytest -q          # tests
+python app.py      # then open http://127.0.0.1:7860
+```
 
-## Data sources
+## Method in short
 
-- NPS Visitor Use Statistics Data Package, 2025. NPS Social Science Program,
-  NPS DataStore ref. 2317666. CC0 1.0.
-- Menne et al. (2012), Global Historical Climatology Network – Daily (GHCN-Daily),
-  NOAA NCEI, doi:10.7289/V5D21VHZ. U.S. Government public domain.
-- NPS Data API (`/parks` endpoint) for park coordinates. Requires a free API key.
+- **Training data:** NPS monthly recreation visits for 1979-2019 and 2023-2025 (COVID years 2020-2022 left out).
+  Shutdown months, missing values, unexpected zero months and outliers (per-park robust z-score > 3.5 on the
+  month's deviation from its seasonal normal and its year's level, scaled by the median absolute deviation) are
+  not used for learning.
+- **Crowds:** each park's ln(visits per day) is split into a yearly level and a seasonal index. Several
+  forecasters of next years' seasonal index (long-run mean, recent years, exponential weights, last year) and ML
+  models combining them (ridge, gradient boosting) are compared with forward-chaining validation (2005-2014) and
+  tested on 2015-2019 and 2023-2025, always from data ending two years before the target year. The forecast is
+  turned into a smooth daily curve with a mean-preserving smoother; a trip's crowd level is its mean as a percent
+  of the park's busiest week.
+- **Weather:** for each past year, a 7-day trip meets the limits if the daily high is in range on enough days and
+  there are no more rainy or snowy days than allowed (station within 25 miles, NOAA GHCN-Daily). The share of
+  past years that met all limits is the trip's weather score.
+- **Ranking:** trips with the park open on all 7 days and a weather score at or above the threshold (default
+  50%) are sorted from quietest to busiest. If none qualifies, the closest trips are shown with the limit they
+  missed most often.
+- **Backtest:** for each park and test year, weeks recommended from earlier data are checked against what
+  actually happened (crowds and weather), against random, peak-season, weather-only and crowds-only strategies.
+
+Limitations: visits are monthly (no weekday or holiday effects); a station up to 25 miles away can differ from a
+park's high country; forecasts describe seasonal patterns, not one-off events.
+
+## Data and licenses
+
+- NPS Visitor Use Statistics data package (monthly recreation visits, 1979-2025): CC0 1.0.
+- NOAA GHCN-Daily (daily station records): U.S. public domain.
+- NPS Data API (park names, designations, coordinates): free API key. Keep the key in Colab Secrets
+  (`NPS_API_KEY`); never commit it.
