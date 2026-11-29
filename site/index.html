@@ -21,19 +21,22 @@
   </div>
 
   <main id="app" hidden>
-    <aside class="panel" aria-label="Your comfortable weather">
+    <aside class="panel" aria-label="Your trip and comfortable weather">
+      <h2>Your trip</h2>
+      <label>Trip length: <b><span id="trip_days-out"></span> day(s)</b>
+        <input type="range" id="trip_days" min="1" max="7" step="1" value="7"></label>
       <h2>Your comfortable weather</h2>
       <label>Lowest comfortable daily high: <b><span id="high_min_f-out"></span> F</b>
         <input type="range" id="high_min_f" min="0" max="110" step="1" value="50"></label>
       <label>Highest comfortable daily high: <b><span id="high_max_f-out"></span> F</b>
         <input type="range" id="high_max_f" min="0" max="120" step="1" value="70"></label>
-      <label>Most rainy days in the 7 days: <b><span id="max_rainy_days-out"></span></b>
+      <label>Most rainy days during the trip: <b><span id="max_rainy_days-out"></span></b>
         <input type="range" id="max_rainy_days" min="0" max="7" step="1" value="2"></label>
-      <label>Most snowy days in the 7 days: <b><span id="max_snowy_days-out"></span></b>
+      <label>Most snowy days during the trip: <b><span id="max_snowy_days-out"></span></b>
         <input type="range" id="max_snowy_days" min="0" max="7" step="1" value="0"></label>
       <details>
         <summary>More settings</summary>
-        <label>Days with a comfortable high needed (of 7): <b><span id="min_comfy_days-out"></span></b>
+        <label>Days with a comfortable high needed: <b><span id="min_comfy_days-out"></span></b>
           <input type="range" id="min_comfy_days" min="1" max="7" step="1" value="5"></label>
         <label>Must meet the limits in at least <b><span id="reliability-out"></span>%</b> of past years
           <input type="range" id="reliability" min="10" max="100" step="5" value="50"></label>
@@ -71,7 +74,7 @@
       <div id="view-parks" role="tabpanel" aria-labelledby="tab-parks" hidden>
         <div class="row">
           <label>Region <select id="p-region"></select></label>
-          <label>Trip start (7 days) <input type="date" id="p-start"></label>
+          <label>Trip start <input type="date" id="p-start"></label>
         </div>
         <details class="types">
           <summary>Park types (<span id="p-types-count">all</span>)</summary>
@@ -89,9 +92,9 @@
         <div id="about" class="about"></div>
       </div>
 
-      <p class="help"><b>Crowds</b>: the trip's crowd level as a percent of the park's busiest week.
+      <p class="help"><b>Crowds</b>: the trip's crowd level as a percent of the park's busiest stretch of the same length.
         <b>Visitors/day</b>: estimate from recent annual visits. <b>High</b>: typical daily high.
-        <b>Rain / Snow days</b>: typical number of rainy or snowy days in the 7 days.
+        <b>Rain / Snow days</b>: typical number of rainy or snowy days during the trip.
         <b>Years OK</b>: share of past years in which the trip met all your limits.
         <b>Usual miss</b>: the limit missed most often in the other years.</p>
     </section>

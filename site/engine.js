@@ -6,11 +6,12 @@
 // both versions on the same data and fails if any recommendation differs.
 // See recommender.py for the description of the rules.
 
-export const WINDOW = 7;
+export const WINDOW = 7;            // default and longest trip (days)
+export const MIN_TRIP_DAYS = 1;
 export const N_DAYS = 365;
 export const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const MONTH_START = MONTH_DAYS.map((_, i) => MONTH_DAYS.slice(0, i).reduce((a, b) => a + b, 0));
-export const MIN_VALID_DAYS = 5;
+export const MIN_VALID_DAYS = 5;    // a past year's 7-day window counts if >= 5 of its 7 days have data
 export const MIN_YEARS = 10;
 export const EPS = 1e-6;
 const TMAX_OFFSET = 60;
@@ -21,6 +22,11 @@ const MISSING_U16 = 65535;
 const LIMITS = [["fail_temp", "temperature"], ["fail_rain", "rain"], ["fail_snow", "snow"]];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Days with data a past year's window needs: 5/7 of the trip, rounded up (5 of 7, 3 of 3, 1 of 1).
+export function minValidDays(days) {
+  return Math.ceil((MIN_VALID_DAYS * days) / WINDOW);
+}
 
 // ------------------------------------------------------------ calendar
 
@@ -36,16 +42,17 @@ export function dateOf(year, doy) {
   return new Date(Date.UTC(year, m, doy - MONTH_START[m] + 1));
 }
 
-export function windowDates(year, doy) {
+export function windowDates(year, doy, days = WINDOW) {
   const start = dateOf(year, doy);
-  return [start, new Date(start.getTime() + (WINDOW - 1) * 86400000)];
+  return [start, new Date(start.getTime() + (days - 1) * 86400000)];
 }
 
 const pad2 = (x) => String(x).padStart(2, "0");
 const shortDate = (d) => `${DAY_NAMES[d.getUTCDay()]} ${MONTH_NAMES[d.getUTCMonth()]} ${pad2(d.getUTCDate())}`;
 
-export function windowLabel(year, doy) {
-  const [start, end] = windowDates(year, doy);
+export function windowLabel(year, doy, days = WINDOW) {
+  const [start, end] = windowDates(year, doy, days);
+  if (days === 1) return `${shortDate(start)}, ${start.getUTCFullYear()}`;
   return `${shortDate(start)} - ${shortDate(end)}, ${end.getUTCFullYear()}`;
 }
 
@@ -85,7 +92,7 @@ function decodeWeather(t, p, s) {
 
 export const DEFAULT_COMFORT = {
   high_min_f: 50, high_max_f: 70, min_comfy_days: 5, max_rainy_days: 2, max_snowy_days: 0,
-  rain_day_in: 0.1, snow_day_in: 1.0, reliability: 0.5,
+  rain_day_in: 0.1, snow_day_in: 1.0, reliability: 0.5, trip_days: WINDOW,
 };
 
 const clip = (x, lo, hi) => Math.min(Math.max(x, lo), hi);
@@ -93,11 +100,12 @@ const clip = (x, lo, hi) => Math.min(Math.max(x, lo), hi);
 export function validated(c) {
   const lo = Math.min(Number(c.high_min_f), Number(c.high_max_f));
   const hi = Math.max(Number(c.high_min_f), Number(c.high_max_f));
+  const days = Math.trunc(clip(Number(c.trip_days ?? WINDOW), MIN_TRIP_DAYS, WINDOW));
   return {
-    high_min_f: lo, high_max_f: hi,
-    min_comfy_days: Math.trunc(clip(Number(c.min_comfy_days), 0, WINDOW)),
-    max_rainy_days: Math.trunc(clip(Number(c.max_rainy_days), 0, WINDOW)),
-    max_snowy_days: Math.trunc(clip(Number(c.max_snowy_days), 0, WINDOW)),
+    high_min_f: lo, high_max_f: hi, trip_days: days,
+    min_comfy_days: Math.trunc(clip(Number(c.min_comfy_days), 0, days)),
+    max_rainy_days: Math.trunc(clip(Number(c.max_rainy_days), 0, days)),
+    max_snowy_days: Math.trunc(clip(Number(c.max_snowy_days), 0, days)),
     rain_day_in: Math.max(Number(c.rain_day_in), 0.01),
     snow_day_in: Math.max(Number(c.snow_day_in), 0.1),
     reliability: clip(Number(c.reliability), 0, 1),
@@ -106,11 +114,11 @@ export function validated(c) {
 
 // ------------------------------------------------------------ crowds
 
-export function windowCrowd(curve, openDay) {
+export function windowCrowd(curve, openDay, days = WINDOW) {
   const n = N_DAYS;
-  const c = new Float64Array(n + WINDOW);
-  const o = new Int32Array(n + WINDOW);
-  for (let i = 0; i < n + WINDOW - 1; i += 1) {
+  const c = new Float64Array(n + days);
+  const o = new Int32Array(n + days);
+  for (let i = 0; i < n + days - 1; i += 1) {
     c[i + 1] = c[i] + curve[i % n];
     o[i + 1] = o[i] + (openDay[i % n] ? 1 : 0);
   }
@@ -118,8 +126,8 @@ export function windowCrowd(curve, openDay) {
   const openWin = new Uint8Array(n);
   let peak = -Infinity;
   for (let d = 0; d < n; d += 1) {
-    mean[d] = (c[d + WINDOW] - c[d]) / WINDOW;
-    openWin[d] = o[d + WINDOW] - o[d] === WINDOW ? 1 : 0;
+    mean[d] = (c[d + days] - c[d]) / days;
+    openWin[d] = o[d + days] - o[d] === days ? 1 : 0;
     if (openWin[d] && mean[d] > peak) peak = mean[d];
   }
   if (peak === -Infinity) peak = NaN;
@@ -201,7 +209,7 @@ export function bestWeeks(crowdPct, openWin, stats, comfort, n = 5) {
     return { status: "none", rows: [], table };
   }
   const byDoy = new Map(cand.map((r) => [r.doy, r]));
-  const rows = pickNonOverlapping(cand.map((r) => r.doy), n).map((d) => ({ ...byDoy.get(d), missed: missedLimit(byDoy.get(d)) }));
+  const rows = pickNonOverlapping(cand.map((r) => r.doy), n, c.trip_days).map((d) => ({ ...byDoy.get(d), missed: missedLimit(byDoy.get(d)) }));
   return { status, rows, table };
 }
 
@@ -224,33 +232,22 @@ export class Engine {
     this.stationLength = this.nWeatherYears * N_DAYS;
     Object.assign(this, decodeWeather(bins.tmax, bins.prcp, bins.snow));
 
-    const nParks = manifest.crowd.n_parks;
-    const nYears = this.years.length;
-    const crowd = float16ToFloat32(bins.crowd);
-    this.pct = [];
-    this.winMean = [];
-    this.curveMean = [];
-    this.openWin = [];
-    for (let i = 0; i < nParks; i += 1) {
-      const openDay = bins.open.subarray(i * N_DAYS, (i + 1) * N_DAYS);
-      const pctRow = [];
-      const meanRow = [];
-      const curveRow = [];
-      let openWin = null;
-      for (let j = 0; j < nYears; j += 1) {
-        const off = (i * nYears + j) * N_DAYS;
-        const curve = crowd.subarray(off, off + N_DAYS);
-        const res = windowCrowd(curve, openDay);
-        pctRow.push(res.pct);
-        meanRow.push(res.mean);
-        curveRow.push(curve.reduce((a, b) => a + b, 0) / N_DAYS);
-        openWin = res.openWin;
-      }
-      this.pct.push(pctRow);
-      this.winMean.push(meanRow);
-      this.curveMean.push(curveRow);
-      this.openWin.push(openWin);
+    this.crowd = float16ToFloat32(bins.crowd);
+    this.open = bins.open;
+    this.cache = new Map();
+  }
+
+  // Crowd windows { pct, openWin, mean } of park row i, forecast year index j, trips of `days` days (cached)
+  windows(i, j, days = WINDOW) {
+    const key = `${i}:${j}:${days}`;
+    if (!this.cache.has(key)) {
+      const off = (i * this.years.length + j) * N_DAYS;
+      const curve = this.crowd.subarray(off, off + N_DAYS);
+      const res = windowCrowd(curve, this.open.subarray(i * N_DAYS, (i + 1) * N_DAYS), days);
+      res.curveMean = curve.reduce((a, b) => a + b, 0) / N_DAYS;
+      this.cache.set(key, res);
     }
+    return this.cache.get(key);
   }
 
   yearIndex(year) {
@@ -270,14 +267,15 @@ export class Engine {
       && (!unitTypes || !unitTypes.length || unitTypes.includes(p.unit_type)));
   }
 
-  visitorsPerDay(park, year, doy) {
-    const i = park.crowd_index;
-    const j = this.yearIndex(year);
-    return (park.daily_visits * this.winMean[i][j][doy]) / this.curveMean[i][j];
+  visitorsPerDay(park, year, doy, days = WINDOW) {
+    const w = this.windows(park.crowd_index, this.yearIndex(year), days);
+    return (park.daily_visits * w.mean[doy]) / w.curveMean;
   }
 
   windowStats(stationIndex, comfort, startYears = null, doys = null) {
     const c = validated(comfort);
+    const W = c.trip_days;
+    const need = minValidDays(W);
     const first = this.firstYear;
     const last = first + this.nWeatherYears - 1;
     const years = (startYears || this.startYears).filter((y) => y >= first && y <= last);
@@ -313,17 +311,17 @@ export class Engine {
       const row = (y - first) * N_DAYS;
       for (let i = 0; i < m; i += 1) {
         let idx = row + days[i];
-        const inside = idx + WINDOW <= L;
+        const inside = idx + W <= L;
         if (!inside) idx = 0;
-        const e = idx + WINDOW;
+        const e = idx + W;
         const nt = cvt[e] - cvt[idx]; const np = cvp[e] - cvp[idx]; const ns = cvs[e] - cvs[idx];
-        const comfyDays = (WINDOW * (cct[e] - cct[idx])) / nt;
-        const rainyDays = (WINDOW * (ccp[e] - ccp[idx])) / np;
-        const snowyDays = (WINDOW * (ccs[e] - ccs[idx])) / ns;
+        const comfyDays = (W * (cct[e] - cct[idx])) / nt;
+        const rainyDays = (W * (ccp[e] - ccp[idx])) / np;
+        const snowyDays = (W * (ccs[e] - ccs[idx])) / ns;
         const high = (cht[e] - cht[idx]) / nt;
-        const counted = inside && nt >= MIN_VALID_DAYS && np >= MIN_VALID_DAYS;
+        const counted = inside && nt >= need && np >= need;
         if (!counted) continue;
-        const snowKnown = ns >= MIN_VALID_DAYS && hasSnow;
+        const snowKnown = ns >= need && hasSnow;
         const passT = comfyDays >= c.min_comfy_days - EPS;
         const passR = rainyDays <= c.max_rainy_days + EPS;
         const passS = !snowKnown || snowyDays <= c.max_snowy_days + EPS;
@@ -350,33 +348,33 @@ export class Engine {
     return out;
   }
 
-  // question 1: best weeks for one park in one year
+  // question 1: best trips for one park in one year
   weeksForPark(unitCode, year, comfort, n = 5) {
+    const days = validated(comfort).trip_days;
     const park = this.byUnit.get(unitCode);
-    const i = park.crowd_index;
-    const j = this.yearIndex(year);
+    const w = this.windows(park.crowd_index, this.yearIndex(year), days);
     const stats = this.windowStats(park.station_index, comfort);
-    const res = bestWeeks(this.pct[i][j], this.openWin[i], stats, comfort, n);
-    res.rows.forEach((r) => { r.visitors_per_day = this.visitorsPerDay(park, year, r.doy); });
+    const res = bestWeeks(w.pct, w.openWin, stats, comfort, n);
+    res.rows.forEach((r) => { r.visitors_per_day = this.visitorsPerDay(park, year, r.doy, days); });
     return res;
   }
 
-  // question 2: best parks for one 7-day trip starting on year-month-day
+  // question 2: best parks for one trip starting on year-month-day
   parksForDates(year, month, day, comfort, region = null, unitTypes = null) {
     const c = validated(comfort);
     const doy = doyOf(year, month, day);
     const j = this.yearIndex(year);
     const rows = this.filterParks(region, unitTypes).map((park) => {
       const s = this.windowStats(park.station_index, comfort, null, [doy]);
-      const i = park.crowd_index;
+      const w = this.windows(park.crowd_index, j, c.trip_days);
       return {
         unit_code: park.unit_code, park_name: park.park_name, state: park.state, unit_type: park.unit_type,
         region: park.region, lat: park.lat, lon: park.lon,
         n_years: s.n_years[0], p_meet: s.p_meet[0], fail_temp: s.fail_temp[0], fail_rain: s.fail_rain[0],
         fail_snow: s.fail_snow[0], mean_high: s.mean_high[0], mean_rainy_days: s.mean_rainy_days[0],
         mean_snowy_days: s.mean_snowy_days[0], snow_data: s.snow_data,
-        crowd_pct: this.pct[i][j][doy], open: Boolean(this.openWin[i][doy]),
-        visitors_per_day: this.visitorsPerDay(park, year, doy),
+        crowd_pct: w.pct[doy], open: Boolean(w.openWin[doy]),
+        visitors_per_day: this.visitorsPerDay(park, year, doy, c.trip_days),
       };
     });
     const eligible = rows.filter(isEligible);

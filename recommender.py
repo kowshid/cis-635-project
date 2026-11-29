@@ -1,37 +1,37 @@
-"""Quiet Parks recommender: the core logic shared by the Gradio app (app.py)
-and notebook 07 (the backtest).
+"""Quiet Parks recommender: every rule that decides a recommendation.
 
-Every rule that decides a recommendation lives in this file, so the system
-that notebook 07 evaluates is exactly the one the app serves. Notebook 07
-writes an identical copy of this file from a %%writefile cell, and
-tests/test_notebook_sync.py fails if the two ever differ.
+Notebook 07 backtests this exact file (it writes an identical copy from a
+%%writefile cell; run scripts/sync_notebook.py after changing this file), and
+the website's site/engine.js is a line-by-line JavaScript port that
+tests/test_site.py checks against it on the same data.
 
 Calendar: every year is mapped to 365 days (Feb 29 is folded into Feb 28),
-so day-of-year (doy) 0 is Jan 1 and 364 is Dec 31. A 7-day trip that starts
-on doy d covers days d .. d + 6; a trip that starts in late December runs
-into January of the next year.
+so day-of-year (doy) 0 is Jan 1 and 364 is Dec 31. A trip of `days` days
+(1-7, default 7) that starts on doy d covers days d .. d + days - 1; a trip
+that starts in late December runs into January of the next year.
 
-Weather rule for one past year and one 7-day window (daily station data):
+Weather rule for one past year and one trip window (daily station data):
   comfortable days = days whose high is between high_min_f and high_max_f
   rainy days       = days with precipitation >= rain_day_in
   snowy days       = days with snowfall >= snow_day_in
   The window "meets the limits" that year if comfortable days >= min_comfy_days,
-  rainy days <= max_rainy_days and snowy days <= max_snowy_days. Counts are
-  scaled to 7 days when a day or two is missing; a year counts only when at
-  least MIN_VALID_DAYS of the 7 days have data. Snow is ignored for stations
-  that do not measure it.
+  rainy days <= max_rainy_days and snowy days <= max_snowy_days (the day limits
+  are capped at the trip length). Counts are scaled to the trip length when a
+  day is missing; a year counts only when at least 5/7 of the trip's days
+  (rounded up) have data. Snow is ignored for stations that do not measure it.
   p_meet = share of past years in which the window met the limits.
 
 Crowd rule: notebook 07 forecasts a smooth daily crowd curve for each park and
 year (monthly NPS counts turned into days). A window's crowd level is its mean
-daily level as a percent of the park's busiest 7-day window of that year, so
-100 means peak season and 30 means 30% of peak.
+daily level as a percent of the park's busiest window of the same length that
+year, so 100 means peak season and 30 means 30% of peak.
 
 Ranking ("filter, then sort by crowds"): a window qualifies when the park is
-open all 7 days, at least MIN_YEARS past years have data, and
-p_meet >= reliability. Qualifying windows are sorted from quietest to busiest.
-When nothing qualifies, the closest windows (highest p_meet) are shown instead,
-with the limit they missed most often.
+open on every day of the trip, at least MIN_YEARS past years have data, and
+p_meet >= reliability. Qualifying windows are sorted from quietest to busiest
+and recommended trips do not overlap. When nothing qualifies, the closest
+windows (highest p_meet) are shown instead, with the limit they missed most
+often.
 """
 
 from __future__ import annotations
@@ -44,12 +44,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-WINDOW = 7
+WINDOW = 7              # default and longest trip (days)
+MIN_TRIP_DAYS = 1
 N_DAYS = 365
 MONTH_DAYS = np.array([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 MONTH_START = np.concatenate([[0], np.cumsum(MONTH_DAYS)[:-1]])
 DAY_MONTH = np.repeat(np.arange(12), MONTH_DAYS)   # month index (0-11) of each doy
-MIN_VALID_DAYS = 5      # a past year's window counts if >= 5 of its 7 days have data
+MIN_VALID_DAYS = 5      # a past year's 7-day window counts if >= 5 of its 7 days have data
 MIN_YEARS = 10          # a window needs >= 10 counted past years to qualify
 SMOOTH_ITERATIONS = 40  # passes of the mean-preserving smoother (monthly -> daily)
 QUIET_PCT = 50          # "quiet" week in the backtest: crowd <= 50% of peak
@@ -63,6 +64,11 @@ MISSING_U8 = 255
 MISSING_U16 = 65535
 
 LIMIT_NAMES = {"fail_temp": "temperature", "fail_rain": "rain", "fail_snow": "snow"}
+
+
+def min_valid_days(days: int) -> int:
+    """Days with data a past year's window needs: 5/7 of the trip, rounded up (5 of 7, 3 of 3, 1 of 1)."""
+    return -(-MIN_VALID_DAYS * int(days) // WINDOW)
 
 
 # ---------------------------------------------------------------- calendar
@@ -82,14 +88,16 @@ def date_of(year: int, doy: int) -> date:
     return date(int(year), month + 1, int(doy - MONTH_START[month] + 1))
 
 
-def window_dates(year: int, doy: int) -> tuple[date, date]:
-    """First and last date of the 7-day trip that starts on doy."""
+def window_dates(year: int, doy: int, days: int = WINDOW) -> tuple[date, date]:
+    """First and last date of the trip that starts on doy."""
     start = date_of(year, doy)
-    return start, start + timedelta(days=WINDOW - 1)
+    return start, start + timedelta(days=int(days) - 1)
 
 
-def window_label(year: int, doy: int) -> str:
-    start, end = window_dates(year, doy)
+def window_label(year: int, doy: int, days: int = WINDOW) -> str:
+    start, end = window_dates(year, doy, days)
+    if days == 1:
+        return f"{start:%a %b %d, %Y}"
     return f"{start:%a %b %d} - {end:%a %b %d, %Y}"
 
 
@@ -114,7 +122,7 @@ def decode_weather(t, p, s):
 
 @dataclass(frozen=True)
 class Comfort:
-    """The user's definition of comfortable weather for a 7-day trip."""
+    """The user's trip length and definition of comfortable weather."""
     high_min_f: float = 50.0
     high_max_f: float = 70.0
     min_comfy_days: int = 5
@@ -123,13 +131,15 @@ class Comfort:
     rain_day_in: float = 0.10
     snow_day_in: float = 1.0
     reliability: float = 0.50
+    trip_days: int = WINDOW
 
     def validated(self) -> "Comfort":
         lo, hi = sorted((float(self.high_min_f), float(self.high_max_f)))
-        return replace(self, high_min_f=lo, high_max_f=hi,
-                       min_comfy_days=int(np.clip(self.min_comfy_days, 0, WINDOW)),
-                       max_rainy_days=int(np.clip(self.max_rainy_days, 0, WINDOW)),
-                       max_snowy_days=int(np.clip(self.max_snowy_days, 0, WINDOW)),
+        days = int(np.clip(self.trip_days, MIN_TRIP_DAYS, WINDOW))
+        return replace(self, high_min_f=lo, high_max_f=hi, trip_days=days,
+                       min_comfy_days=int(np.clip(self.min_comfy_days, 0, days)),
+                       max_rainy_days=int(np.clip(self.max_rainy_days, 0, days)),
+                       max_snowy_days=int(np.clip(self.max_snowy_days, 0, days)),
                        rain_day_in=max(float(self.rain_day_in), 0.01),
                        snow_day_in=max(float(self.snow_day_in), 0.1),
                        reliability=float(np.clip(self.reliability, 0.0, 1.0)))
@@ -159,25 +169,26 @@ class WeatherStore:
         return cls(z["station_ids"], z["years"], tmax, prcp, snow, start_years=start_years)
 
     def window_stats(self, station_id, comfort: Comfort, start_years=None, doys=None, per_year=False) -> dict:
-        """Weather statistics of 7-day windows for one station.
+        """Weather statistics of trip windows (comfort.trip_days long) for one station.
 
         Returns arrays over `doys` (default: all 365 start days): n_years,
         p_meet, fail_temp, fail_rain, fail_snow (shares of counted years),
         mean_high (F), mean_rainy_days and mean_snowy_days. With per_year=True
         also the (year, doy) matrices `passed` and `counted`."""
         comfort = comfort.validated()
+        days, need = comfort.trip_days, min_valid_days(comfort.trip_days)
         s = self.index[str(station_id)]
         years = self.start_years if start_years is None else np.asarray(start_years, dtype=int)
         years = years[(years >= self.years[0]) & (years <= self.years[-1])]
         doys = np.arange(N_DAYS) if doys is None else np.atleast_1d(np.asarray(doys, dtype=int))
         t, p, sn = self.tmax[s].ravel(), self.prcp[s].ravel(), self.snow[s].ravel()
         idx = (years - self.years[0])[:, None] * N_DAYS + doys[None, :]
-        inside = idx + WINDOW <= t.size
+        inside = idx + days <= t.size
         idx = np.where(inside, idx, 0)
 
         def window_sum(values):
             c = np.concatenate([[0.0], np.cumsum(values, dtype=float)])
-            return c[idx + WINDOW] - c[idx]
+            return c[idx + days] - c[idx]
 
         vt, vp, vs = ~np.isnan(t), ~np.isnan(p), ~np.isnan(sn)
         with np.errstate(invalid="ignore"):
@@ -186,13 +197,13 @@ class WeatherStore:
             snowy = vs & (sn >= comfort.snow_day_in - EPS)
         n_t, n_p, n_s = window_sum(vt), window_sum(vp), window_sum(vs)
         with np.errstate(invalid="ignore", divide="ignore"):
-            comfy_days = WINDOW * window_sum(comfy) / n_t
-            rainy_days = WINDOW * window_sum(rainy) / n_p
-            snowy_days = WINDOW * window_sum(snowy) / n_s
+            comfy_days = days * window_sum(comfy) / n_t
+            rainy_days = days * window_sum(rainy) / n_p
+            snowy_days = days * window_sum(snowy) / n_s
             high = window_sum(np.where(vt, t, 0.0)) / n_t
 
-        counted = inside & (n_t >= MIN_VALID_DAYS) & (n_p >= MIN_VALID_DAYS)
-        snow_known = inside & (n_s >= MIN_VALID_DAYS) & bool(self.has_snow[s])
+        counted = inside & (n_t >= need) & (n_p >= need)
+        snow_known = inside & (n_s >= need) & bool(self.has_snow[s])
         pass_t = comfy_days >= comfort.min_comfy_days - EPS
         pass_r = rainy_days <= comfort.max_rainy_days + EPS
         pass_s = ~snow_known | (snowy_days <= comfort.max_snowy_days + EPS)
@@ -250,20 +261,22 @@ def monthly_to_daily(month_level, n_iter: int = SMOOTH_ITERATIONS):
     return x.reshape(*shape, N_DAYS)
 
 
-def window_crowd(curve, open_day):
-    """Crowd level of every 7-day window (start doy 0..364, wrapping into the
-    next year).
+def window_crowd(curve, open_day, days: int = WINDOW):
+    """Crowd level of every trip window of `days` days (start doy 0..364,
+    wrapping into the next year).
 
     Returns (pct, open_win, mean): pct = window mean as % of the busiest open
-    window, open_win = park open all 7 days, mean = raw window mean."""
+    window of the same length, open_win = park open on every day of the window,
+    mean = raw window mean."""
+    days = int(days)
     curve = np.asarray(curve, dtype=float)
     open_day = np.asarray(open_day, dtype=bool)
-    ext = np.concatenate([curve, curve[:WINDOW - 1]])
+    ext = np.concatenate([curve, curve[:days - 1]])
     c = np.concatenate([[0.0], np.cumsum(ext)])
-    mean = (c[WINDOW:] - c[:-WINDOW]) / WINDOW
-    ext_open = np.concatenate([open_day, open_day[:WINDOW - 1]]).astype(int)
+    mean = (c[days:] - c[:-days]) / days
+    ext_open = np.concatenate([open_day, open_day[:days - 1]]).astype(int)
     o = np.concatenate([[0], np.cumsum(ext_open)])
-    open_win = (o[WINDOW:] - o[:-WINDOW]) == WINDOW
+    open_win = (o[days:] - o[:-days]) == days
     peak = mean[open_win].max() if open_win.any() else np.nan
     with np.errstate(invalid="ignore", divide="ignore"):
         pct = 100.0 * mean / peak
@@ -316,7 +329,9 @@ def qualifies(df: pd.DataFrame, comfort: Comfort):
 def best_weeks(crowd_pct, open_win, stats: dict, comfort: Comfort, n: int = 5):
     """Filter, then sort by crowds. Returns (status, rows) where status is
     "match" (rows meet the limits) or "closest" (nothing met them; rows are
-    the windows that came closest) or "none" (park never open)."""
+    the windows that came closest) or "none" (park never open). crowd_pct and
+    open_win must be for windows of comfort.trip_days days."""
+    days = comfort.validated().trip_days
     df = week_table(crowd_pct, open_win, stats)
     eligible, passing = qualifies(df, comfort)
     if passing.any():
@@ -327,13 +342,13 @@ def best_weeks(crowd_pct, open_win, stats: dict, comfort: Comfort, n: int = 5):
         cand = df[eligible].sort_values(["p_meet", "crowd_pct", "doy"], ascending=[False, True, True])
     else:
         return "none", df.iloc[0:0].assign(missed="")
-    picks = pick_non_overlapping(cand["doy"].to_numpy(), n)
+    picks = pick_non_overlapping(cand["doy"].to_numpy(), n, gap=days)
     rows = cand.set_index("doy", drop=False).loc[picks].reset_index(drop=True)
     rows["missed"] = rows.apply(missed_limit, axis=1)
     return status, rows
 
 
-# ---------------------------------------------------------------- app facade
+# ---------------------------------------------------------------- data facade
 
 class Recommender:
     """Loads the files notebook 07 writes (data/) and answers both questions."""
@@ -345,27 +360,25 @@ class Recommender:
         z = np.load(data_dir / "crowd.npz", allow_pickle=False)
         units = [str(u) for u in z["unit_codes"]]
         self.years = [int(y) for y in z["years"]]
-        crowd = z["crowd"].astype(np.float32)
-        open_day = z["open_day"].astype(bool)
+        self.crowd = z["crowd"].astype(np.float32)
+        self.open_day = z["open_day"].astype(bool)
+        self.curve_mean = self.crowd.mean(axis=2)
+        self._windows = {}
 
         parks = pd.read_csv(data_dir / "parks.csv", dtype={"unit_code": str, "station_id": str})
         parks = parks[parks["unit_code"].isin(units) & parks["station_id"].isin(self.weather.index)]
         self.parks = parks.sort_values("park_name").reset_index(drop=True)
         self.row = {u: i for i, u in enumerate(units)}
 
-        n_p, n_y = crowd.shape[:2]
-        self.pct = np.full((n_p, n_y, N_DAYS), np.nan, dtype=np.float32)
-        self.win_mean = np.full((n_p, n_y, N_DAYS), np.nan, dtype=np.float32)
-        self.curve_mean = np.full((n_p, n_y), np.nan, dtype=np.float32)
-        self.open_win = np.zeros((n_p, N_DAYS), dtype=bool)
-        for i in range(n_p):
-            for j in range(n_y):
-                pct, ow, mean = window_crowd(crowd[i, j], open_day[i])
-                self.pct[i, j], self.win_mean[i, j] = pct, mean
-                self.curve_mean[i, j] = crowd[i, j].mean()
-                self.open_win[i] = ow
-
     # -- helpers
+    def windows(self, i: int, j: int, days: int = WINDOW):
+        """(pct, open_win, mean) of park row i, forecast year index j, for trips of `days` days (cached)."""
+        key = (i, j, int(days))
+        if key not in self._windows:
+            pct, open_win, mean = window_crowd(self.crowd[i, j], self.open_day[i], days)
+            self._windows[key] = (pct.astype(np.float32), open_win, mean.astype(np.float32))
+        return self._windows[key]
+
     def year_index(self, year: int) -> int:
         return int(np.clip(int(year) - self.years[0], 0, len(self.years) - 1))
 
@@ -386,38 +399,43 @@ class Recommender:
             p = p[p["unit_type"].isin(unit_types)]
         return p
 
-    def visitors_per_day(self, unit_code: str, year: int, doys) -> np.ndarray:
+    def visitors_per_day(self, unit_code: str, year: int, doys, days: int = WINDOW) -> np.ndarray:
         i, j = self.row[unit_code], self.year_index(year)
         base = float(self.park(unit_code).get("daily_visits", np.nan))
+        mean = self.windows(i, j, days)[2]
         with np.errstate(invalid="ignore", divide="ignore"):
-            return base * self.win_mean[i, j, np.asarray(doys)] / self.curve_mean[i, j]
+            return base * mean[np.asarray(doys)] / self.curve_mean[i, j]
 
-    # -- question 1: best weeks for one park in one year
+    # -- question 1: best trips for one park in one year
     def weeks_for_park(self, unit_code: str, year: int, comfort: Comfort, n: int = 5):
         """Returns (status, best rows, full-year table)."""
+        days = comfort.validated().trip_days
         i, j = self.row[unit_code], self.year_index(year)
         park = self.park(unit_code)
+        pct, open_win, _ = self.windows(i, j, days)
         stats = self.weather.window_stats(park["station_id"], comfort)
-        status, rows = best_weeks(self.pct[i, j], self.open_win[i], stats, comfort, n=n)
-        year_table = week_table(self.pct[i, j], self.open_win[i], stats)
+        status, rows = best_weeks(pct, open_win, stats, comfort, n=n)
+        year_table = week_table(pct, open_win, stats)
         if len(rows):
-            rows["visitors_per_day"] = self.visitors_per_day(unit_code, year, rows["doy"])
+            rows["visitors_per_day"] = self.visitors_per_day(unit_code, year, rows["doy"], days)
         return status, rows, year_table
 
-    # -- question 2: best parks for one 7-day trip
+    # -- question 2: best parks for one trip
     def parks_for_dates(self, start: date, comfort: Comfort, region=None, unit_types=None):
         """Returns (matches, closest): parks whose window meets the limits,
         sorted by crowd, and open parks that came closest (by p_meet)."""
+        days = comfort.validated().trip_days
         doy, j = doy_of(start), self.year_index(start.year)
         records = []
         for _, park in self.filter_parks(region, unit_types).iterrows():
             i = self.row[park["unit_code"]]
+            pct, open_win, _ = self.windows(i, j, days)
             stats = self.weather.window_stats(park["station_id"], comfort, doys=[doy])
             row = {k: (v[0] if isinstance(v, np.ndarray) else v) for k, v in stats.items()}
             row.update(unit_code=park["unit_code"], park_name=park["park_name"], state=park.get("state", ""),
                        unit_type=park["unit_type"], region=park["region"], lat=park["lat"], lon=park["lon"],
-                       crowd_pct=float(self.pct[i, j, doy]), open=bool(self.open_win[i, doy]),
-                       visitors_per_day=float(self.visitors_per_day(park["unit_code"], start.year, [doy])[0]))
+                       crowd_pct=float(pct[doy]), open=bool(open_win[doy]),
+                       visitors_per_day=float(self.visitors_per_day(park["unit_code"], start.year, [doy], days)[0]))
             records.append(row)
         df = pd.DataFrame(records)
         if df.empty:

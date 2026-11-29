@@ -121,3 +121,43 @@ def test_best_weeks_fallback_and_closed_park():
 def test_comfort_validation():
     c = r.Comfort(high_min_f=80, high_max_f=60, max_rainy_days=12, reliability=1.5).validated()
     assert (c.high_min_f, c.high_max_f, c.max_rainy_days, c.reliability) == (60, 80, 7, 1.0)
+
+
+def test_trip_length_rules():
+    assert [r.min_valid_days(d) for d in range(1, 8)] == [1, 2, 3, 3, 4, 5, 5]
+    c = r.Comfort(trip_days=3, min_comfy_days=5, max_rainy_days=4, max_snowy_days=9).validated()
+    assert (c.trip_days, c.min_comfy_days, c.max_rainy_days, c.max_snowy_days) == (3, 3, 3, 3)
+    assert r.Comfort(trip_days=0).validated().trip_days == 1 and r.Comfort(trip_days=12).validated().trip_days == 7
+    assert r.window_label(2027, 155, 1) == "Sat Jun 05, 2027"
+    assert r.window_label(2027, 155, 3) == "Sat Jun 05 - Mon Jun 07, 2027"
+
+
+def test_short_trip_windows():
+    curve = np.ones(r.N_DAYS)
+    curve[100] = 8.0                                    # one very busy day
+    pct, open_win, _ = r.window_crowd(curve, np.ones(r.N_DAYS, bool), days=1)
+    assert pct[100] == pytest.approx(100.0) and pct[101] == pytest.approx(12.5)
+    pct3, _, _ = r.window_crowd(curve, np.ones(r.N_DAYS, bool), days=3)
+    assert pct3[98] == pytest.approx(100.0) and pct3[101] == pytest.approx(30.0)
+    tmax = np.full((30, r.N_DAYS), 60.0, dtype=np.float32)
+    prcp = np.zeros_like(tmax)
+    prcp[:, 200] = 1.0                                  # rain on one day each year
+    w = one_station(tmax, prcp)
+    st = w.window_stats("S", r.Comfort(trip_days=1, max_rainy_days=0))
+    assert st["p_meet"][200] == 0.0 and st["p_meet"][199] == 1.0 and st["p_meet"][201] == 1.0
+    st = w.window_stats("S", r.Comfort(trip_days=3, max_rainy_days=0))
+    assert list(st["p_meet"][197:202]) == [1.0, 0.0, 0.0, 0.0, 1.0]
+    tmax[3, 50:52] = np.nan                             # 2 of 3 days missing: that year is not counted
+    st = one_station(tmax).window_stats("S", r.Comfort(trip_days=3), doys=[50])
+    assert st["n_years"][0] == 29
+
+
+def test_short_trips_do_not_overlap():
+    curve = 1 + np.sin(2 * np.pi * np.arange(r.N_DAYS) / r.N_DAYS)
+    pct, open_win, _ = r.window_crowd(curve, np.ones(r.N_DAYS, bool), days=2)
+    stats = one_station(np.full((30, r.N_DAYS), 60.0, dtype=np.float32)).window_stats("S", r.Comfort(trip_days=2))
+    status, rows = r.best_weeks(pct, open_win, stats, r.Comfort(trip_days=2), n=5)
+    doys = rows["doy"].tolist()
+    assert status == "match" and len(doys) == 5
+    assert all(r.circular_gap(a, b) >= 2 for i, a in enumerate(doys) for b in doys[i + 1:])
+    assert max(r.circular_gap(a, b) for i, a in enumerate(doys) for b in doys[i + 1:]) < 14   # packed, not 7 apart

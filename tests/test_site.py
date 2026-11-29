@@ -25,6 +25,10 @@ COMFORTS = [
     {"high_min_f": 30, "high_max_f": 50, "max_snowy_days": 3, "min_comfy_days": 4, "reliability": 0.3},
     {"high_min_f": 70, "high_max_f": 71, "max_rainy_days": 0, "min_comfy_days": 7, "reliability": 1.0},   # nearly impossible
     {"high_min_f": 55, "high_max_f": 75, "rain_day_in": 0.25, "snow_day_in": 0.5, "reliability": 0.7},
+    {"trip_days": 1},                                                       # one-day trip
+    {"trip_days": 3, "min_comfy_days": 5, "max_rainy_days": 1},             # day limits capped at 3
+    {"trip_days": 4, "high_min_f": 60, "high_max_f": 80, "reliability": 0.6},
+    {"trip_days": 6, "max_snowy_days": 1},
 ]
 
 
@@ -37,7 +41,7 @@ def make_queries(rec):
     queries = []
     for k, extra in enumerate(COMFORTS):
         c = comfort_dict(extra)
-        for unit in units[k::2][:6]:
+        for unit in units[k % 2::2][:6]:
             for year in (rec.years[0], rec.years[-1] + 5):
                 queries.append({"kind": "weeks", "unit": unit, "year": int(year), "comfort": c})
         for (y, m, d) in [(2027, 6, 5), (2027, 12, 29), (2028, 2, 29), (2026, 1, 1), (2030, 9, 20)]:

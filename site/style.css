@@ -40,6 +40,7 @@ main {
 }
 .panel { align-self: start; position: sticky; top: 16px; }
 .panel h2 { font-size: 1.05rem; margin: 0 0 12px; }
+.panel h2 + label + h2 { margin-top: 18px; }
 .panel label { display: block; margin: 0 0 14px; font-size: 0.9rem; }
 .panel input[type="range"] { width: 100%; margin-top: 4px; accent-color: var(--green); }
 .panel input[type="number"] { width: 100%; margin-top: 4px; }
