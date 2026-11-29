@@ -1,0 +1,6 @@
+{
+  "name": "quiet-parks-site",
+  "private": true,
+  "type": "module",
+  "description": "Lets Node load engine.js as an ES module in the parity test; not used by the website."
+}

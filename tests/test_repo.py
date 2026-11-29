@@ -1,5 +1,6 @@
-"""Repository checks: notebook 07 holds the same recommender.py the app runs,
-and the Quiet Parks text files use plain ASCII characters only.
+"""Repository checks: notebook 07 holds the same recommender.py the website's
+engine was checked against, and the Quiet Parks text files use plain ASCII
+characters only.
 
 Only the files that belong to the app are checked, so other course files in the
 same repository (for example notebooks 01-05) do not affect this test."""
@@ -9,9 +10,10 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parents[1]
 NOTEBOOK = APP_DIR / "notebooks" / "07_crowd_forecast_recommender.ipynb"
-APP_FILES = ["app.py", "recommender.py", "README.md", "SPACE_README.md", "requirements.txt", "requirements-dev.txt",
-             "pytest.ini", "scripts/deploy_space.py", "notebooks/06_daily_weather.ipynb",
-             "notebooks/07_crowd_forecast_recommender.ipynb"]
+APP_FILES = ["recommender.py", "README.md", "SPACE_README.md", "requirements.txt", "requirements-dev.txt", "pytest.ini",
+             "scripts/build_site.py", "scripts/deploy_space.py", "site/index.html", "site/style.css", "site/app.js",
+             "site/engine.js", "site/package.json", "tests/parity_runner.mjs", ".github/workflows/deploy.yml",
+             "notebooks/06_daily_weather.ipynb", "notebooks/07_crowd_forecast_recommender.ipynb"]
 
 
 def test_notebook_07_has_the_same_recommender_code():

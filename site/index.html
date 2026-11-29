@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiet Parks - best weeks to visit U.S. national parks</title>
+  <meta name="description" content="Find weeks with comfortable weather and fewer visitors at U.S. National Park Service sites.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js" charset="utf-8" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Quiet Parks</h1>
+    <p>Find weeks with comfortable weather and fewer visitors at U.S. National Park Service sites.</p>
+  </header>
+
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <p id="loading-text">Loading 47 years of weather and visit data...</p>
+  </div>
+
+  <main id="app" hidden>
+    <aside class="panel" aria-label="Your comfortable weather">
+      <h2>Your comfortable weather</h2>
+      <label>Lowest comfortable daily high: <b><span id="high_min_f-out"></span> F</b>
+        <input type="range" id="high_min_f" min="0" max="110" step="1" value="50"></label>
+      <label>Highest comfortable daily high: <b><span id="high_max_f-out"></span> F</b>
+        <input type="range" id="high_max_f" min="0" max="120" step="1" value="70"></label>
+      <label>Most rainy days in the 7 days: <b><span id="max_rainy_days-out"></span></b>
+        <input type="range" id="max_rainy_days" min="0" max="7" step="1" value="2"></label>
+      <label>Most snowy days in the 7 days: <b><span id="max_snowy_days-out"></span></b>
+        <input type="range" id="max_snowy_days" min="0" max="7" step="1" value="0"></label>
+      <details>
+        <summary>More settings</summary>
+        <label>Days with a comfortable high needed (of 7): <b><span id="min_comfy_days-out"></span></b>
+          <input type="range" id="min_comfy_days" min="1" max="7" step="1" value="5"></label>
+        <label>Must meet the limits in at least <b><span id="reliability-out"></span>%</b> of past years
+          <input type="range" id="reliability" min="10" max="100" step="5" value="50"></label>
+        <label>Rainy day: precipitation of at least (in)
+          <input type="number" id="rain_day_in" min="0.01" max="5" step="0.01" value="0.10"></label>
+        <label>Snowy day: snowfall of at least (in)
+          <input type="number" id="snow_day_in" min="0.1" max="20" step="0.1" value="1.0"></label>
+      </details>
+      <button type="button" id="reset" class="secondary">Reset to defaults</button>
+    </aside>
+
+    <section class="content">
+      <nav class="tabs" role="tablist">
+        <button role="tab" id="tab-weeks" aria-selected="true" aria-controls="view-weeks">Best weeks for a park</button>
+        <button role="tab" id="tab-parks" aria-selected="false" aria-controls="view-parks">Best parks for my dates</button>
+        <button role="tab" id="tab-about" aria-selected="false" aria-controls="view-about">How it works</button>
+      </nav>
+
+      <div id="view-weeks" role="tabpanel" aria-labelledby="tab-weeks">
+        <div class="row">
+          <label>Region <select id="w-region"></select></label>
+          <label class="grow">Park <select id="w-park"></select></label>
+          <label>Year <select id="w-year"></select></label>
+        </div>
+        <details class="types">
+          <summary>Park types (<span id="w-types-count">all</span>)</summary>
+          <div id="w-types" class="checks"></div>
+        </details>
+        <button type="button" id="w-go" class="primary">Find the best weeks</button>
+        <div id="w-summary" class="summary"></div>
+        <div id="w-table" class="table-wrap"></div>
+        <div id="w-chart" class="chart"></div>
+      </div>
+
+      <div id="view-parks" role="tabpanel" aria-labelledby="tab-parks" hidden>
+        <div class="row">
+          <label>Region <select id="p-region"></select></label>
+          <label>Trip start (7 days) <input type="date" id="p-start"></label>
+        </div>
+        <details class="types">
+          <summary>Park types (<span id="p-types-count">all</span>)</summary>
+          <div id="p-types" class="checks"></div>
+        </details>
+        <button type="button" id="p-go" class="primary">Find the best parks</button>
+        <div id="p-summary" class="summary"></div>
+        <div id="p-table" class="table-wrap"></div>
+        <div id="p-map" class="chart"></div>
+        <h3 id="p-closest-title" hidden>Open parks that came closest</h3>
+        <div id="p-closest" class="table-wrap"></div>
+      </div>
+
+      <div id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+        <div id="about" class="about"></div>
+      </div>
+
+      <p class="help"><b>Crowds</b>: the trip's crowd level as a percent of the park's busiest week.
+        <b>Visitors/day</b>: estimate from recent annual visits. <b>High</b>: typical daily high.
+        <b>Rain / Snow days</b>: typical number of rainy or snowy days in the 7 days.
+        <b>Years OK</b>: share of past years in which the trip met all your limits.
+        <b>Usual miss</b>: the limit missed most often in the other years.</p>
+    </section>
+  </main>
+
+  <footer>
+    Data: NPS Visitor Use Statistics (CC0), NOAA GHCN-Daily (public domain), NPS Data API.
+    Check <a href="https://www.nps.gov" target="_blank" rel="noopener">nps.gov</a> for current conditions before you go.
+    CIS 635 Data Mining project.
+  </footer>
+</body>
+</html>

@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Check that Node.js is available (for the browser-engine test)
+        run: node --version
       - name: Run tests
         run: pytest -q
 
@@ -37,9 +39,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install the Hugging Face client
-        run: pip install "huggingface_hub>=1.0"
-      - name: Upload to the Space
+      - name: Install dependencies
+        run: pip install -r requirements.txt "huggingface_hub>=1.0"
+      - name: Build the website's data files
+        run: python scripts/build_site.py
+      - name: Upload to the static Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ${{ vars.HF_SPACE }}
