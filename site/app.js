@@ -267,7 +267,7 @@ function renderAbout() {
     <h2>How it works</h2>
     <p><b>Crowds.</b> The National Park Service counts recreation visits per park per month. For each park, the app
     forecasts the seasonal pattern of visits for the chosen year from ${span} (COVID years 2020-2022 and outlier months
-    left out), with the model chosen in notebook 07: <b>${esc(meta.crowd_model || "n/a")}</b>. Monthly forecasts are
+    left out), with the model chosen in notebook 02: <b>${esc(meta.crowd_model || "n/a")}</b>. Monthly forecasts are
     turned into a smooth daily curve that keeps every month's total. A trip's crowd level is its average daily level as a
     percent of the park's busiest stretch of the same length, so 100% is peak season and 30% means about a third of
     peak-season crowds.

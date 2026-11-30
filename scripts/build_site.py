@@ -1,4 +1,4 @@
-"""Turn data/ (written by notebook 07) into the static website's data files.
+"""Turn data/ (written by notebook 02) into the static website's data files.
 
 The website (site/) runs entirely in the visitor's browser, so this script
 packs what it needs into a few compressed binary files plus manifest.json:

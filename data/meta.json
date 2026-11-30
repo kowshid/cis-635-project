@@ -1,5 +1,5 @@
 {
-  "built_utc": "2026-11-28 19:26",
+  "built_utc": "2026-11-30 16:51",
   "visit_years": [
     1979,
     1980,
@@ -103,8 +103,8 @@
   "crowd_model": "Gradient boosting (15 leaves)",
   "outlier_rule": "robust z > 3.5 (median/MAD, per park)",
   "smoothing_iterations": 40,
-  "parks": 306,
-  "stations": 266,
+  "parks": 312,
+  "stations": 273,
   "test_years": [
     2015,
     2016,
@@ -118,38 +118,38 @@
   "backtest_default_profile": "default: 50-70 F, <= 2 rainy, 0 snowy days",
   "backtest": {
     "Recommender (ML crowd forecast)": {
-      "actual crowd (% of peak)": 41.289,
-      "weather met": 0.49,
-      "good week": 0.293
+      "actual crowd (% of peak)": 41.166,
+      "weather met": 0.482,
+      "good week": 0.278
     },
     "Recommender (long-run crowd profile)": {
-      "actual crowd (% of peak)": 41.382,
-      "weather met": 0.492,
-      "good week": 0.294
+      "actual crowd (% of peak)": 41.221,
+      "weather met": 0.487,
+      "good week": 0.281
     },
     "Quietest weeks (crowds only)": {
-      "actual crowd (% of peak)": 24.245,
-      "weather met": 0.162,
-      "good week": 0.117
+      "actual crowd (% of peak)": 24.222,
+      "weather met": 0.159,
+      "good week": 0.112
     },
     "Best weather (weather only)": {
-      "actual crowd (% of peak)": 48.854,
-      "weather met": 0.503,
-      "good week": 0.238
+      "actual crowd (% of peak)": 48.65,
+      "weather met": 0.499,
+      "good week": 0.23
     },
     "Random open week": {
-      "actual crowd (% of peak)": 52.883,
+      "actual crowd (% of peak)": 52.846,
       "weather met": 0.162,
-      "good week": 0.082
+      "good week": 0.079
     },
     "Peak season (busiest week)": {
-      "actual crowd (% of peak)": 90.299,
-      "weather met": 0.084,
+      "actual crowd (% of peak)": 90.334,
+      "weather met": 0.089,
       "good week": 0.003
     }
   },
   "match_share": {
-    "default: 50-70 F, <= 2 rainy, 0 snowy days": 0.9,
+    "default: 50-70 F, <= 2 rainy, 0 snowy days": 0.901,
     "warm: 65-85 F, <= 1 rainy, 0 snowy days": 0.991
   }
 }

@@ -1,6 +1,6 @@
 """Quiet Parks recommender: every rule that decides a recommendation.
 
-Notebook 07 backtests this exact file (it writes an identical copy from a
+Notebook 02 backtests this exact file (it writes an identical copy from a
 %%writefile cell; run scripts/sync_notebook.py after changing this file), and
 the website's site/engine.js is a line-by-line JavaScript port that
 tests/test_site.py checks against it on the same data.
@@ -21,7 +21,7 @@ Weather rule for one past year and one trip window (daily station data):
   (rounded up) have data. Snow is ignored for stations that do not measure it.
   p_meet = share of past years in which the window met the limits.
 
-Crowd rule: notebook 07 forecasts a smooth daily crowd curve for each park and
+Crowd rule: notebook 02 forecasts a smooth daily crowd curve for each park and
 year (monthly NPS counts turned into days). A window's crowd level is its mean
 daily level as a percent of the park's busiest window of the same length that
 year, so 100 means peak season and 30 means 30% of peak.
@@ -56,7 +56,7 @@ SMOOTH_ITERATIONS = 40  # passes of the mean-preserving smoother (monthly -> dai
 QUIET_PCT = 50          # "quiet" week in the backtest: crowd <= 50% of peak
 EPS = 1e-6
 
-# Encoding of weather.npz (written by notebook 06)
+# Encoding of weather.npz (written by notebook 02)
 TMAX_OFFSET = 60        # uint8 value = round(daily high in F) + 60, so -60 F .. 194 F
 PRCP_SCALE = 100        # uint16 value = round(precipitation in inches * 100)
 SNOW_SCALE = 10         # uint8 value = round(snowfall in inches * 10), capped at 254
@@ -351,7 +351,7 @@ def best_weeks(crowd_pct, open_win, stats: dict, comfort: Comfort, n: int = 5):
 # ---------------------------------------------------------------- data facade
 
 class Recommender:
-    """Loads the files notebook 07 writes (data/) and answers both questions."""
+    """Loads the files notebook 02 writes (data/) and answers both questions."""
 
     def __init__(self, data_dir):
         data_dir = Path(data_dir)

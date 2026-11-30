@@ -15,31 +15,35 @@ The app runs free on Hugging Face Spaces. GitHub Actions tests every push and de
 ## How it fits together
 
 ```
-Google Colab (notebooks, data in Google Drive)            GitHub                      Hugging Face
-01 data pipeline -> 02 EDA -> 03-05 models                 this repository             Space (Gradio app)
-06 daily weather  -> weather_daily.npz                     app.py, recommender.py      app.py + data/
-07 crowd model, backtest -> app_data.zip  --(you copy)-->  data/  --(Actions deploy)-->
+Google Colab (data in Google Drive)                        GitHub                        Hugging Face
+01 data + EDA -> park_month.parquet, weather_daily.npz      this repository               static Space
+02 models, validation -> app_data.zip  --(you copy)-->      data/ --(Actions: tests,  -->  site/ + site/data/
+                                                            build_site.py, deploy)
 ```
+
+The two notebooks are stored with their outputs from the last full run, so GitHub shows every table and figure.
 
 | Path | What it is |
 |---|---|
-| `notebooks/06_daily_weather.ipynb` | Downloads daily GHCN records of the 271 matched stations, checks them, saves `weather_daily.npz` |
-| `notebooks/07_crowd_forecast_recommender.ipynb` | Outliers, crowd-model selection and test, monthly-to-daily smoothing, recommender backtest, export of `app_data.zip` |
-| `recommender.py` | Every recommendation rule; notebook 07 contains an identical copy (a test checks this) |
-| `app.py` | The Gradio web app |
-| `data/` | Files written by notebook 07 (you add them) |
-| `scripts/deploy_space.py` | Uploads the app to the Space in one commit (run by GitHub Actions) |
+| `notebooks/01_data_and_eda.ipynb` | NPS visits + NPS API + NOAA GHCN-Daily: download, cleaning, station matching, park-month table, daily weather arrays; EDA and the three hypotheses |
+| `notebooks/02_models_and_validation.ipynb` | Outliers, k-means seasonal types, crowd-model selection and test, monthly-to-daily smoothing, recommender backtest, export of `app_data.zip` |
+| `recommender.py` | Every recommendation rule; notebook 02 contains an identical copy (a test checks this) |
+| `site/` | The static website (`engine.js` is a JavaScript port of `recommender.py`) |
+| `data/` | Files written by notebook 02 (you add them) |
+| `scripts/build_site.py` | Packs `data/` into the website's compressed data files (`site/data/`) |
+| `scripts/deploy_space.py` | Uploads the website to the Space in one commit (run by GitHub Actions) |
+| `scripts/sync_notebook.py` | Copies `recommender.py` into notebook 02 |
 | `.github/workflows/deploy.yml` | Runs the tests on every push and pull request; deploys `main` |
 | `tests/` | Unit tests of the rules, app smoke tests, deploy test, notebook-sync and ASCII checks |
 
 ## Step 1: Build the data in Colab
 
-Notebooks 01-05 must have run already (they write `data/processed/` and `data/interim/` in
-`MyDrive/cis-635-project/`).
+Both notebooks keep their data in `MyDrive/cis-635-project/` and use the years 1979-2019 and 2023-2025.
 
-1. Open `notebooks/06_daily_weather.ipynb` in Colab (upload it to Drive, or File > Open notebook > GitHub once
-   this repository is on GitHub). Run all cells. The first run downloads a few hundred station files.
-2. Open `notebooks/07_crowd_forecast_recommender.ipynb` and run all cells. It writes
+1. Open `notebooks/01_data_and_eda.ipynb` in Colab (upload it to Drive, or File > Open notebook > GitHub) and run
+   all cells. It needs `NPS_API_KEY` in Colab Secrets. The first run downloads about 120 MB plus a few hundred
+   station files; later runs reuse the cache in Drive.
+2. Open `notebooks/02_models_and_validation.ipynb` and run all cells. It writes
    `MyDrive/cis-635-project/app_data.zip`.
 3. Download `app_data.zip` from Google Drive and unzip it into this repository's `data/` folder:
 
@@ -48,8 +52,8 @@ cd ~/path/to/quiet-parks
 unzip -o ~/Downloads/app_data.zip -d data/
 ```
 
-If you change `recommender.py`, paste the whole file into notebook 07's `%%writefile recommender.py` cell (below
-that first line) so the backtest evaluates the same code the app runs. `tests/test_repo.py` fails otherwise.
+If you change `recommender.py`, run `python scripts/sync_notebook.py` so notebook 02's `%%writefile recommender.py`
+cell holds the same code and the backtest evaluates what the website runs. `tests/test_repo.py` fails otherwise.
 
 ## Step 2: One-time setup of GitHub and Hugging Face
 
@@ -85,8 +89,9 @@ After that, every push to `main` redeploys. Pull requests only run the tests.
 conda create -n quiet-parks python=3.12 -y
 conda activate quiet-parks
 pip install -r requirements-dev.txt
-pytest -q          # tests
-python app.py      # then open http://127.0.0.1:7860
+pytest -q                                      # tests
+python scripts/build_site.py                   # data/ -> site/data/
+python -m http.server 8000 --directory site    # then open http://127.0.0.1:8000
 ```
 
 ## Method in short
@@ -95,6 +100,7 @@ python app.py      # then open http://127.0.0.1:7860
   Shutdown months, missing values, unexpected zero months and outliers (per-park robust z-score > 3.5 on the
   month's deviation from its seasonal normal and its year's level, scaled by the median absolute deviation) are
   not used for learning.
+- **Seasonal types:** k-means on each park's 12-month visit profile; the type is shown in the app.
 - **Crowds:** each park's ln(visits per day) is split into a yearly level and a seasonal index. Several
   forecasters of next years' seasonal index (long-run mean, recent years, exponential weights, last year) and ML
   models combining them (ridge, gradient boosting) are compared with forward-chaining validation (2005-2014) and

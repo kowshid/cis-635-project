@@ -1,6 +1,6 @@
 """The static website: build its data files, and check that the browser
 engine (site/engine.js, run in Node) gives exactly the same recommendations
-as recommender.py, which notebook 07 backtested."""
+as recommender.py, which notebook 02 backtested."""
 
 import json
 import shutil

@@ -29,7 +29,7 @@ def main() -> None:
     missing += [f"site/data/{f}" for f in DATA_FILES if not (site / "data" / f).exists()]
     if missing:
         sys.exit(f"Missing files: {missing}. Run 'python scripts/build_site.py' first "
-                 "(it needs data/ from notebook 07: unzip app_data.zip into data/).")
+                 "(it needs data/ from notebook 02: unzip app_data.zip into data/).")
 
     api = HfApi(token=token)
     api.create_repo(space, repo_type="space", space_sdk="static", exist_ok=True)

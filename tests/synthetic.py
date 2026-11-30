@@ -1,4 +1,4 @@
-"""Small synthetic data folder in the format notebook 07 writes, for tests."""
+"""Small synthetic data folder in the format notebook 02 writes, for tests."""
 
 import json
 from pathlib import Path
