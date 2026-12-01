@@ -1,4 +1,4 @@
-"""Quiet Parks recommender: every rule that decides a recommendation.
+"""Park Visit Recommender: every rule that decides a recommendation.
 
 Notebook 02 backtests this exact file (it writes an identical copy from a
 %%writefile cell; run scripts/sync_notebook.py after changing this file), and
@@ -129,7 +129,7 @@ class Comfort:
     max_rainy_days: int = 2
     max_snowy_days: int = 0
     rain_day_in: float = 0.10
-    snow_day_in: float = 1.0
+    snow_day_in: float = 0.1
     reliability: float = 0.50
     trip_days: int = WINDOW
 

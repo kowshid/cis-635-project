@@ -1,4 +1,4 @@
-# Quiet Parks
+# Park Visit Recommender
 
 A recommender for the best times to visit U.S. National Park Service sites: weeks with comfortable weather and
 fewer visitors than the park's peak season. CIS 635 (Data Mining) project, Fall 2026.
@@ -67,15 +67,6 @@ Both are free.
    - **Secrets** tab > New repository secret: name `HF_TOKEN`, value = the Hugging Face token.
    - **Variables** tab > New repository variable: name `HF_SPACE`, value = `your-hf-username/quiet-parks`.
 4. Push this folder (with `data/` filled in):
-
-```bash
-cd ~/path/to/quiet-parks
-git init -b main
-git add .
-git commit -m "Quiet Parks recommender"
-git remote add origin https://github.com/your-github-username/quiet-parks.git
-git push -u origin main
-```
 
 5. Open the repository's **Actions** tab: the workflow runs the tests, then creates the Space (first run) and
    uploads the app. The app is at `https://huggingface.co/spaces/your-hf-username/quiet-parks` a minute or two

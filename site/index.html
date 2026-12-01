@@ -3,15 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quiet Parks - best weeks to visit U.S. national parks</title>
+  <title>Park Visit Recommender - best weeks to visit U.S. national parks</title>
   <meta name="description" content="Find weeks with comfortable weather and fewer visitors at U.S. National Park Service sites.">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* small boxes next to the sliders: type a number, then press Enter */
+    .panel input.num-in { width: 4.5em; margin: 0 2px; padding: 2px 6px; font-weight: 600; }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js" charset="utf-8" defer></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header>
-    <h1>Quiet Parks</h1>
+    <h1>Park Visit Recommender</h1>
     <p>Find weeks with comfortable weather and fewer visitors at U.S. National Park Service sites.</p>
   </header>
 
@@ -23,27 +27,27 @@
   <main id="app" hidden>
     <aside class="panel" aria-label="Your trip and comfortable weather">
       <h2>Your trip</h2>
-      <label>Trip length: <b><span id="trip_days-out"></span> day(s)</b>
+      <label>Trip length: <input type="number" class="num-in" id="trip_days-out" min="1" max="7" step="1"> day(s)
         <input type="range" id="trip_days" min="1" max="7" step="1" value="7"></label>
       <h2>Your comfortable weather</h2>
-      <label>Lowest comfortable daily high: <b><span id="high_min_f-out"></span> F</b>
-        <input type="range" id="high_min_f" min="0" max="110" step="1" value="50"></label>
-      <label>Highest comfortable daily high: <b><span id="high_max_f-out"></span> F</b>
-        <input type="range" id="high_max_f" min="0" max="120" step="1" value="70"></label>
-      <label>Most rainy days during the trip: <b><span id="max_rainy_days-out"></span></b>
+      <label>Lowest comfortable daily high: <input type="number" class="num-in" id="high_min_f-out" min="20" max="110" step="1"> F
+        <input type="range" id="high_min_f" min="20" max="110" step="1" value="50"></label>
+      <label>Highest comfortable daily high: <input type="number" class="num-in" id="high_max_f-out" min="20" max="120" step="1"> F
+        <input type="range" id="high_max_f" min="20" max="120" step="1" value="70"></label>
+      <label>Most rainy days during the trip: <input type="number" class="num-in" id="max_rainy_days-out" min="0" max="7" step="1">
         <input type="range" id="max_rainy_days" min="0" max="7" step="1" value="2"></label>
-      <label>Most snowy days during the trip: <b><span id="max_snowy_days-out"></span></b>
+      <label>Most snowy days during the trip: <input type="number" class="num-in" id="max_snowy_days-out" min="0" max="7" step="1">
         <input type="range" id="max_snowy_days" min="0" max="7" step="1" value="0"></label>
       <details>
         <summary>More settings</summary>
-        <label>Days with a comfortable high needed: <b><span id="min_comfy_days-out"></span></b>
+        <label>Days with a comfortable high needed: <input type="number" class="num-in" id="min_comfy_days-out" min="1" max="7" step="1">
           <input type="range" id="min_comfy_days" min="1" max="7" step="1" value="5"></label>
-        <label>Must meet the limits in at least <b><span id="reliability-out"></span>%</b> of past years
+        <label>Must meet the limits in at least <input type="number" class="num-in" id="reliability-out" min="10" max="100" step="5">% of past years
           <input type="range" id="reliability" min="10" max="100" step="5" value="50"></label>
         <label>Rainy day: precipitation of at least (in)
           <input type="number" id="rain_day_in" min="0.01" max="5" step="0.01" value="0.10"></label>
         <label>Snowy day: snowfall of at least (in)
-          <input type="number" id="snow_day_in" min="0.1" max="20" step="0.1" value="1.0"></label>
+          <input type="number" id="snow_day_in" min="0.1" max="20" step="0.1" value="0.1"></label>
       </details>
       <button type="button" id="reset" class="secondary">Reset to defaults</button>
     </aside>
@@ -94,16 +98,13 @@
 
       <p class="help"><b>Crowds</b>: the trip's crowd level as a percent of the park's busiest stretch of the same length.
         <b>Visitors/day</b>: estimate from recent annual visits. <b>High</b>: typical daily high.
-        <b>Rain / Snow days</b>: typical number of rainy or snowy days during the trip.
-        <b>Years OK</b>: share of past years in which the trip met all your limits.
-        <b>Usual miss</b>: the limit missed most often in the other years.</p>
+        <b>Rain / Snow days</b>: typical number of rainy or snowy days during the trip.</p>
     </section>
   </main>
 
   <footer>
     Data: NPS Visitor Use Statistics (CC0), NOAA GHCN-Daily (public domain), NPS Data API.
-    Check <a href="https://www.nps.gov" target="_blank" rel="noopener">nps.gov</a> for current conditions before you go.
-    CIS 635 Data Mining project.
+    CIS 635 KDD project.
   </footer>
 </body>
 </html>

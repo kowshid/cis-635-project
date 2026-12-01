@@ -1,13 +1,13 @@
 profile,strategy,actual crowd (% of peak),weather met,good week
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Recommender (ML crowd forecast),41.16566361736496,0.48218176159352627,0.2775173980968612
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Recommender (long-run crowd profile),41.22133621391935,0.4867008866075595,0.2807839795483596
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Quietest weeks (crowds only),24.222233962460486,0.15856536101934876,0.11163187047294418
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Best weather (weather only),48.65029246958581,0.4994621177193791,0.22993892912938502
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Random open week,52.846373954419114,0.16151003275144918,0.07885784937087967
-"default: 50-70 F, <= 2 rainy, 0 snowy days",Peak season (busiest week),90.33420512717571,0.0886015325670498,0.002982530890498509
-"warm: 65-85 F, <= 1 rainy, 0 snowy days",Recommender (ML crowd forecast),59.110592047577846,0.5044580009385266,0.1442266723476779
-"warm: 65-85 F, <= 1 rainy, 0 snowy days",Recommender (long-run crowd profile),59.21296405038266,0.4989029932612444,0.14103110353642948
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Recommender (ML crowd forecast),41.69014472064247,0.47990654205607475,0.2716943615963641
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Recommender (long-run crowd profile),41.77653535297215,0.484119570294255,0.27439284192586283
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Quietest weeks (crowds only),24.222233962460486,0.1569922919616171,0.11021161766794488
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Best weather (weather only),48.64174978091211,0.4973874289226986,0.22908677744638545
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Random open week,52.846373954419114,0.1589121538871432,0.0772758260891874
+"default: 50-70 F, <= 2 rainy, 0 snowy days",Peak season (busiest week),90.33420512717571,0.08812260536398467,0.002982530890498509
+"warm: 65-85 F, <= 1 rainy, 0 snowy days",Recommender (ML crowd forecast),59.12510473347437,0.5049272641952135,0.14408464706717794
+"warm: 65-85 F, <= 1 rainy, 0 snowy days",Recommender (long-run crowd profile),59.2314167086495,0.499529854254819,0.14103110353642948
 "warm: 65-85 F, <= 1 rainy, 0 snowy days",Quietest weeks (crowds only),24.222233962460486,0.04876514078968067,0.023434171282488283
-"warm: 65-85 F, <= 1 rainy, 0 snowy days",Best weather (weather only),66.86857683269986,0.5469330855018587,0.10580883397244709
-"warm: 65-85 F, <= 1 rainy, 0 snowy days",Random open week,52.846373954419114,0.20069927198464202,0.044065401353926566
+"warm: 65-85 F, <= 1 rainy, 0 snowy days",Best weather (weather only),66.89297750852612,0.5460251046025104,0.10524073285044738
+"warm: 65-85 F, <= 1 rainy, 0 snowy days",Random open week,52.846373954419114,0.20055376500153216,0.04400936946244166
 "warm: 65-85 F, <= 1 rainy, 0 snowy days",Peak season (busiest week),90.33420512717571,0.2710727969348659,0.009373668512995313

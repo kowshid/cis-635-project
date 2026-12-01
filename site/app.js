@@ -1,4 +1,4 @@
-// Quiet Parks web page: loads the data files, wires the controls and draws
+// Park Visit Recommender web page: loads the data files, wires the controls and draws
 // the tables and charts. All recommendation rules are in engine.js.
 import { Engine, DEFAULT_COMFORT, MIN_YEARS, validated, doyOf, windowLabel, windowDates, dateOf, isoDate } from "./engine.js";
 
@@ -8,7 +8,7 @@ const ALL_REGIONS = "All regions";
 const COMFORT_IDS = ["trip_days", "high_min_f", "high_max_f", "max_rainy_days", "max_snowy_days", "min_comfy_days",
   "reliability", "rain_day_in", "snow_day_in"];
 const DAY_LIMIT_IDS = ["min_comfy_days", "max_rainy_days", "max_snowy_days"];   // capped at the trip length
-const DEFAULT_INPUTS = { ...DEFAULT_COMFORT, reliability: 50, rain_day_in: "0.10", snow_day_in: "1.0", trip_days: 7 };
+const DEFAULT_INPUTS = { ...DEFAULT_COMFORT, reliability: 50, rain_day_in: "0.10", snow_day_in: "0.1", trip_days: 7 };
 const TODAY = new Date();
 let engine = null;
 let activeTab = "weeks";
@@ -99,8 +99,6 @@ function weekColumns(year, days) {
     ["High (F)", (r) => fmtNum(r.mean_high, 0), "num"],
     ["Rain days", (r) => fmtNum(r.mean_rainy_days), "num"],
     ["Snow days", snowCell, "num"],
-    ["Years OK", yearsCell, "num"],
-    ["Usual miss", (r) => missLabel(r.missed)],
   ];
 }
 
@@ -191,9 +189,7 @@ function parkColumns(withMiss) {
     ["High (F)", (r) => fmtNum(r.mean_high, 0), "num"],
     ["Rain days", (r) => fmtNum(r.mean_rainy_days), "num"],
     ["Snow days", snowCell, "num"],
-    ["Years OK", yearsCell, "num"],
   ];
-  if (withMiss) cols.push(["Usual miss", (r) => missLabel(r.missed)]);
   return cols;
 }
 
@@ -277,18 +273,12 @@ function renderAbout() {
     snowy days than you allow? The share of past years that met all your limits is the trip's weather score.</p>
     <p><b>Ranking.</b> Trips are kept when the park is open every day of the trip and the weather score reaches your
     threshold; they are then sorted from quietest to busiest, without overlapping. If nothing qualifies, the trips
-    that came closest are shown with the limit they missed most often.</p>
+    that came closest are shown instead.</p>
     <h2>Does it work? A backtest</h2>
     <p>For every park and each test year (${(meta.test_years || []).join(", ")}), the recommender was run using only data
     from before that year, then its 3 best 7-day trips were checked against what actually happened that year. "Good week" = park
     open, weather within the default limits, and crowds at most 50% of peak.</p>
     ${btTable}
-    <h2>Limits of the data</h2>
-    <ul>
-      <li>Visits are counted per month, so daily crowds are smoothed estimates: weekends and holidays are not modeled.</li>
-      <li>A station up to 25 miles away can be warmer or less snowy than a park's high country.</li>
-      <li>Forecasts describe a park's usual seasonal pattern, not one-off events, closures or construction.</li>
-    </ul>
     <p class="sub">Everything runs in your browser; nothing you enter is sent anywhere. Data built ${esc(meta.built_utc || "")} UTC.</p>`;
 }
 
@@ -328,14 +318,29 @@ function capDayLimits() {
     const wanted = Number(el.dataset.wanted);
     el.max = String(days);
     el.value = String(Math.min(wanted, days));
+    const box = $(`${id}-out`);
+    if (box) box.max = String(days);
   });
 }
 
 function showOutputs() {
   COMFORT_IDS.forEach((id) => {
     const out = $(`${id}-out`);
-    if (out) out.textContent = $(id).value;
+    if (out) out.value = $(id).value;
   });
+}
+
+// A number typed in the box next to a slider is applied on Enter (or when the box loses focus):
+// it is rounded to the slider's step, kept within the slider's range, and then handled like a slider move.
+function commitTyped(id) {
+  const box = $(`${id}-out`);
+  const el = $(id);
+  const v = Number(box.value);
+  if (box.value.trim() === "" || !Number.isFinite(v)) { box.value = el.value; return; }
+  const min = Number(el.min), max = Number(el.max), step = Number(el.step) || 1;
+  const snapped = min + Math.round((v - min) / step) * step;
+  el.value = String(Math.min(max, Math.max(min, snapped)));
+  el.dispatchEvent(new Event("input"));
 }
 
 function rerun() {
@@ -375,6 +380,14 @@ function setup() {
     showOutputs();
     debounced();
   }));
+  COMFORT_IDS.forEach((id) => {
+    const box = $(`${id}-out`);
+    if (!box || box.tagName !== "INPUT") return;
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commitTyped(id); }
+    });
+    box.addEventListener("change", () => commitTyped(id));
+  });
   $("reset").addEventListener("click", () => {
     DAY_LIMIT_IDS.forEach((id) => { delete $(id).dataset.wanted; $(id).max = "7"; });
     Object.entries(DEFAULT_INPUTS).forEach(([id, v]) => { $(id).value = v; });

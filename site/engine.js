@@ -1,4 +1,4 @@
-// Quiet Parks engine: the recommender rules of recommender.py, ported to
+// Park Visit Recommender engine: the recommender rules of recommender.py, ported to
 // JavaScript so the whole app runs in the visitor's browser (a free static
 // Hugging Face Space needs no server).
 //
@@ -92,7 +92,7 @@ function decodeWeather(t, p, s) {
 
 export const DEFAULT_COMFORT = {
   high_min_f: 50, high_max_f: 70, min_comfy_days: 5, max_rainy_days: 2, max_snowy_days: 0,
-  rain_day_in: 0.1, snow_day_in: 1.0, reliability: 0.5, trip_days: WINDOW,
+  rain_day_in: 0.1, snow_day_in: 0.1, reliability: 0.5, trip_days: WINDOW,
 };
 
 const clip = (x, lo, hi) => Math.min(Math.max(x, lo), hi);

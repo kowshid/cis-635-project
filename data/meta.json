@@ -1,5 +1,5 @@
 {
-  "built_utc": "2026-11-30 16:51",
+  "built_utc": "2026-12-01 17:56",
   "visit_years": [
     1979,
     1980,
@@ -118,38 +118,38 @@
   "backtest_default_profile": "default: 50-70 F, <= 2 rainy, 0 snowy days",
   "backtest": {
     "Recommender (ML crowd forecast)": {
-      "actual crowd (% of peak)": 41.166,
-      "weather met": 0.482,
-      "good week": 0.278
+      "actual crowd (% of peak)": 41.69,
+      "weather met": 0.48,
+      "good week": 0.272
     },
     "Recommender (long-run crowd profile)": {
-      "actual crowd (% of peak)": 41.221,
-      "weather met": 0.487,
-      "good week": 0.281
+      "actual crowd (% of peak)": 41.777,
+      "weather met": 0.484,
+      "good week": 0.274
     },
     "Quietest weeks (crowds only)": {
       "actual crowd (% of peak)": 24.222,
-      "weather met": 0.159,
-      "good week": 0.112
+      "weather met": 0.157,
+      "good week": 0.11
     },
     "Best weather (weather only)": {
-      "actual crowd (% of peak)": 48.65,
-      "weather met": 0.499,
-      "good week": 0.23
+      "actual crowd (% of peak)": 48.642,
+      "weather met": 0.497,
+      "good week": 0.229
     },
     "Random open week": {
       "actual crowd (% of peak)": 52.846,
-      "weather met": 0.162,
-      "good week": 0.079
+      "weather met": 0.159,
+      "good week": 0.077
     },
     "Peak season (busiest week)": {
       "actual crowd (% of peak)": 90.334,
-      "weather met": 0.089,
+      "weather met": 0.088,
       "good week": 0.003
     }
   },
   "match_share": {
-    "default: 50-70 F, <= 2 rainy, 0 snowy days": 0.901,
+    "default: 50-70 F, <= 2 rainy, 0 snowy days": 0.898,
     "warm: 65-85 F, <= 1 rainy, 0 snowy days": 0.991
   }
 }

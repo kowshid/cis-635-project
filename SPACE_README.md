@@ -1,5 +1,5 @@
 ---
-title: Quiet Parks
+title: Park Visit Recommender
 colorFrom: green
 colorTo: blue
 sdk: static
@@ -7,7 +7,7 @@ pinned: false
 short_description: Best weeks to visit US national parks with fewer crowds
 ---
 
-# Quiet Parks
+# Park Visit Recommender
 
 Find weeks with comfortable weather and fewer visitors at U.S. National Park Service sites.
 

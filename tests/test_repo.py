@@ -1,5 +1,5 @@
 """Repository checks: notebook 02 holds the same recommender.py the website's
-engine was checked against, and the Quiet Parks text files use plain ASCII
+engine was checked against, and the Park Visit Recommender text files use plain ASCII
 characters only.
 
 Only the files that belong to the app are checked, so other course files in the
